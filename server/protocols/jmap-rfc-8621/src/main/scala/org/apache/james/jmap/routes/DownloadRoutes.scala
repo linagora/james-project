@@ -20,7 +20,6 @@ package org.apache.james.jmap.routes
 
 import java.io.InputStream
 import java.lang.Boolean.{FALSE, TRUE, valueOf}
-import java.nio.charset.StandardCharsets
 import java.util.concurrent.Callable
 import java.util.function.Consumer
 import java.util.stream.Stream
@@ -474,8 +473,7 @@ class DownloadRoutes @Inject()(@Named(InjectionKeys.RFC_8621) val authenticator:
       SMono.empty
     } else {
       SMono.fromCallable(() => ResponseSerializer.serialize(details))
-        .map(Json.stringify)
-        .map(_.getBytes(StandardCharsets.UTF_8))
+        .map(Json.toBytes)
         .flatMap(bytes =>
           SMono.fromPublisher(httpServerResponse.status(details.status)
             .header(CONTENT_TYPE, JSON_CONTENT_TYPE)
