@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.stream.Stream;
 
 import jakarta.mail.Header;
 import jakarta.mail.MessagingException;
@@ -38,9 +39,9 @@ import jakarta.mail.internet.MimeMessage;
 import org.apache.james.core.MailAddress;
 import org.apache.james.mime4j.dom.address.AddressList;
 import org.apache.james.mime4j.dom.address.Mailbox;
-import org.apache.james.mime4j.dom.address.MailboxList;
 import org.apache.james.mime4j.dom.field.ParseException;
 import org.apache.james.mime4j.field.address.DefaultAddressParser;
+import org.apache.james.mime4j.util.MimeUtil;
 import org.apache.james.mime4j.utils.search.MessageMatcher;
 import org.apache.james.server.core.MimeMessageInputStream;
 import org.apache.jsieve.SieveContext;
@@ -343,26 +344,26 @@ public class SieveMailAdapter implements MailAdapter, EnvelopeAccessors, ActionC
     
     @Override
     public Address[] parseAddresses(String arg) throws SieveMailException, InternetAddressException {
+        return getHeader(arg).stream()
+            .flatMap(this::parseMailboxes)
+            .map(mailbox -> new AddressImpl(mailbox.getLocalPart(), mailbox.getDomain()))
+            .toArray(Address[]::new);
+    }
+
+    /**
+     * Header values are folded (RFC 5322 section 2.2.3) while the mime4j parser expects them unfolded.
+     *
+     * A header that can not be parsed is skipped, as required by {@link MailAdapter#parseAddresses(String)}:
+     * the addresses of the other headers with the same name are still returned.
+     */
+    private Stream<Mailbox> parseMailboxes(String headerValue) {
         try {
-            List<String> headerValues = getHeader(arg);
-            List<MailboxList> mailboxes = new ArrayList<>();
-            int size = 0;
-            for (String headerValue : headerValues) {
-                MailboxList mailboxList = new AddressList(DefaultAddressParser.DEFAULT.parseAddressList(headerValue), true).flatten();
-                size += mailboxList.size();
-                mailboxes.add(mailboxList);
-            }
-            int i = 0;
-            final Address[] results = new Address[size];
-            for (MailboxList mailboxList : mailboxes) {
-                for (Mailbox mailbox : mailboxList) {
-                    results[i] = new AddressImpl(mailbox.getLocalPart(), mailbox.getDomain());
-                    i++;
-                }
-            }
-            return results;
+            return new AddressList(DefaultAddressParser.DEFAULT.parseAddressList(MimeUtil.unfold(headerValue)), true)
+                .flatten()
+                .stream();
         } catch (ParseException e) {
-            throw new InternetAddressException(e);
+            LOGGER.debug("Skipping unparsable address header value '{}'", headerValue, e);
+            return Stream.empty();
         }
     }
 
