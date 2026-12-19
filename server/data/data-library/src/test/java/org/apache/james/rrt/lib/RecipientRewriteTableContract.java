@@ -106,6 +106,14 @@ public interface RecipientRewriteTableContract {
     }
 
     @Test
+    default void getResolvedMappingsShouldAcceptARegexGroupThatDoesNotParticipateInTheMatch() throws Exception {
+        virtualUserTable().addRegexMapping(MappingSource.fromUser("alice", Domain.LOCALHOST), "(.*?)(\\+.*)?@localhost:bob@localhost");
+
+        assertThat(virtualUserTable().getResolvedMappings("alice", Domain.LOCALHOST))
+            .contains(Mapping.address("bob@localhost"));
+    }
+
+    @Test
     default void testStoreDuplicateMapping() throws Exception {
         Domain domain = Domain.of("james");
         MappingSource source = MappingSource.fromUser(USER, domain);
