@@ -60,7 +60,8 @@ public interface RegexEngine {
     void validate(String mapping);
 
     /**
-     * @return the capturing groups when the regex matches the entire input, empty otherwise
+     * @return the capturing groups when the regex matches the entire input, empty otherwise. A group that takes no part
+     * in the match is an empty string, as in {@link java.util.regex.Matcher#appendReplacement}.
      * @throws PatternSyntaxException when the engine refuses this regex
      */
     Optional<List<String>> match(String regex, String input);
