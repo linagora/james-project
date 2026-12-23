@@ -99,6 +99,7 @@ class SieveIntegrationTest {
     private static final Attribute REDIRECTED_FROM_RECEIVER = new Attribute(ActionUtils.REDIRECT_HISTORY,
         AttributeValue.of(ImmutableList.of(AttributeValue.of(RECEIVER_DOMAIN_COM))));
 
+    private static final String OTHER_RECEIVER = "source@domain.com";
     private static final String REDIRECT_TARGET = "redirect@apache.org";
 
     private Sieve testee;
@@ -1044,6 +1045,96 @@ class SieveIntegrationTest {
     }
 
     @Test
+    void envelopeToShouldMatchTheEvaluatedRecipientWhenSeveralRecipients() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/envelopeTo.script");
+
+        FakeMail mail = createMailWithSeveralRecipients();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void envelopeToShouldNotMatchOtherRecipientsWhenSeveralRecipients() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/envelopeToOtherReceiver.script");
+
+        FakeMail mail = createMailWithSeveralRecipients();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_NOT_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void bodyRawShouldIgnoreCase() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyRawMatchIgnoringCase.script");
+
+        FakeMail mail = createMail();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void bodyRawShouldMatchWhenAnyKeyIsFound() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyRawMatchAnyKey.script");
+
+        FakeMail mail = createMail();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void bodyContentShouldIgnoreCase() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyContentMatchIgnoringCase.script");
+
+        FakeMail mail = createMail();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void bodyContentShouldMatchWhenAnyKeyIsFound() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyContentMatchAnyKey.script");
+
+        FakeMail mail = createMail();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void bodyTextShouldIgnoreCase() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyTextMatchIgnoringCase.script");
+
+        FakeMail mail = createMail();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void bodyTextShouldMatchWhenAnyKeyIsFound() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyTextMatchAnyKey.script");
+
+        FakeMail mail = createMail();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_SELECTED_MAILBOX);
+    }
+
+    @Test
+    void bodyTextShouldNotMatchWhenNoKeyIsFound() throws Exception {
+        prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyTextNoKeyMatch.script");
+
+        FakeMail mail = createMail();
+        testee.service(mail);
+
+        assertThatAttribute(mail.getAttribute(ATTRIBUTE_NAME)).isEqualTo(ATTRIBUTE_NOT_SELECTED_MAILBOX);
+    }
+
+    @Test
     void bodyRawShouldNotMatchNotContainedData() throws Exception {
         prepareTestUsingScript("org/apache/james/transport/mailets/delivery/bodyRawInvalid.script");
 
@@ -1904,6 +1995,15 @@ class SieveIntegrationTest {
             .recipient(RECEIVER_DOMAIN_COM)
             .sender("sender@any.com")
             .build();
+    }
+
+    private FakeMail createMailWithSeveralRecipients() throws Exception {
+        MailAddress otherRecipient = new MailAddress(OTHER_RECEIVER);
+        when(usersRepository.getUsername(otherRecipient)).thenReturn(Username.of("other"));
+        when(resourceLocator.get(otherRecipient)).thenThrow(new ScriptNotFoundException());
+        FakeMail mail = createMail();
+        mail.setRecipients(ImmutableList.of(otherRecipient, new MailAddress(RECEIVER_DOMAIN_COM)));
+        return mail;
     }
 
     private FakeMail createSinglePartTextMail() throws MessagingException {
